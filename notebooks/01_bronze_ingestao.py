@@ -93,7 +93,11 @@ SESSAO.headers["User-Agent"] = "lakehouse-inflacao-estudo"
 
 def chamar(ano, tentativas=5):
     """Uma chamada por ano. Devolve (bytes, lista) ou (None, []) quando a API responde 404 (ano sem dado)."""
-    params = {"formato": "json", "dataInicial": f"01/01/{ano}", "dataFinal": f"31/12/{ano}"}
+    # A data final nunca fica no futuro: no ano corrente, o SGS responde 304 sem corpo quando ela passa de hoje
+    # (visto no IPCA em dez/2026). "Hoje" no fuso de Brasília, o mesmo da API.
+    hoje_brasilia = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3))).date()
+    fim = min(dt.date(ano, 12, 31), hoje_brasilia)
+    params = {"formato": "json", "dataInicial": f"01/01/{ano}", "dataFinal": fim.strftime("%d/%m/%Y")}
     for i in range(tentativas):
         try:
             r = SESSAO.get(API.format(codigo=SERIE), params=params, timeout=60)

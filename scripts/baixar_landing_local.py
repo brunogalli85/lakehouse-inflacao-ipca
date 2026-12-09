@@ -23,7 +23,10 @@ CARIMBO = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
 def baixar(codigo, ano, tentativas=5):
-    url = API.format(codigo=codigo) + f"?formato=json&dataInicial=01/01/{ano}&dataFinal=31/12/{ano}"
+    # Data final nunca no futuro: no ano corrente o SGS responde 304 sem corpo quando ela passa de hoje.
+    hoje_brasilia = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3))).date()
+    fim = min(dt.date(ano, 12, 31), hoje_brasilia)
+    url = API.format(codigo=codigo) + f"?formato=json&dataInicial=01/01/{ano}&dataFinal={fim:%d/%m/%Y}"
     pedido = urllib.request.Request(url, headers={"User-Agent": "lakehouse-inflacao-estudo"})
     for i in range(tentativas):
         try:
