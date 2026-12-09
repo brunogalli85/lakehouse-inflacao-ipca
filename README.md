@@ -120,9 +120,6 @@ Run completo com todas as tasks verdes (09/12/2026):
 
 ![Run do Job com todas as tasks verdes](docs/run_job.png)
 
-Link do run (só abre para quem tem acesso ao workspace):
-https://dbc-e9700a43-3797.cloud.databricks.com/jobs/294606546158282/runs/912059931756308?o=7474651282201947
-
 ## Data quality (Silver)
 
 Regras escritas **depois de olhar o dado**. O dado mostrou duas armadilhas: **IPCA negativo é deflação** (21 meses
@@ -142,8 +139,15 @@ que a API mandar algo diferente.
 
 ## Como rodar
 
-Pré-requisitos: Databricks CLI ≥ 0.218 e login no workspace
-(`databricks auth login --profile lakehouse --host https://dbc-e9700a43-3797.cloud.databricks.com`).
+Pré-requisitos: Databricks CLI ≥ 0.218 e um workspace Databricks seu (o Free Edition serve). O repositório não
+traz host nem credencial: o CLI usa o perfil que você criar no login.
+
+```bash
+databricks auth login --profile lakehouse --host https://<seu-workspace>.cloud.databricks.com
+export DATABRICKS_CONFIG_PROFILE=lakehouse                  # PowerShell: $env:DATABRICKS_CONFIG_PROFILE="lakehouse"
+```
+
+(Em vez de exportar a variável, dá para passar `-p lakehouse` em cada comando.)
 
 ```bash
 databricks bundle validate                                  # confere a configuração
