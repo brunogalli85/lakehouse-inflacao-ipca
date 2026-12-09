@@ -114,6 +114,15 @@ vira arquivo, o Auto Loader não relê arquivo visto e o MERGE não reescreve va
 (mesmo dia), a Bronze continuou com 562 + 10.142 linhas e 47 + 28 arquivos, e as versões 5 a 8 da Silver são
 MERGEs com **0 inseridas e 0 atualizadas**.
 
+## Execução do Job
+
+Run completo com todas as tasks verdes (09/12/2026):
+
+![Run do Job com todas as tasks verdes](docs/run_job.png)
+
+Link do run (só abre para quem tem acesso ao workspace):
+https://dbc-e9700a43-3797.cloud.databricks.com/jobs/294606546158282/runs/912059931756308?o=7474651282201947
+
 ## Data quality (Silver)
 
 Regras escritas **depois de olhar o dado**. O dado mostrou duas armadilhas: **IPCA negativo é deflação** (21 meses
