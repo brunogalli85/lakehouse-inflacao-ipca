@@ -139,39 +139,163 @@ que a API mandar algo diferente.
 
 ## Como rodar
 
-Pré-requisitos: Databricks CLI ≥ 0.218 e um workspace Databricks seu (o Free Edition serve). O repositório não
-traz host nem credencial: o CLI usa o perfil que você criar no login.
+O repositório não traz host, token nem senha. Cada pessoa roda no próprio workspace, e o CLI descobre qual é pelo
+perfil criado no login (passo 3).
+
+### 1 · Crie um workspace Databricks
+
+Qualquer workspace com **Unity Catalog** e **compute serverless** serve. Para estudo, o
+[Databricks Free Edition](https://www.databricks.com/learn/free-edition) é gratuito e basta.
+
+Depois de entrar, copie a URL do navegador até o `.com`, por exemplo `https://dbc-xxxxxxxx-xxxx.cloud.databricks.com`.
+Esse é o **host** do seu workspace.
+
+> O Job cria o catálogo `inflacao`. Seu usuário precisa poder criar catálogos; no Free Edition você já é admin.
+
+### 2 · Instale o Databricks CLI (versão 0.218 ou mais nova)
+
+| Sistema | Comando |
+|---|---|
+| Windows | `winget install Databricks.DatabricksCLI` |
+| macOS / Linux | `brew tap databricks/tap && brew install databricks` |
+
+Feche e abra o terminal e confira:
+
+```bash
+databricks --version          # Databricks CLI v0.218.0 ou acima
+```
+
+### 3 · Faça login e crie um perfil
 
 ```bash
 databricks auth login --profile lakehouse --host https://<seu-workspace>.cloud.databricks.com
-export DATABRICKS_CONFIG_PROFILE=lakehouse                  # PowerShell: $env:DATABRICKS_CONFIG_PROFILE="lakehouse"
 ```
 
-(Em vez de exportar a variável, dá para passar `-p lakehouse` em cada comando.)
+O navegador abre para você autorizar. O CLI salva o perfil `lakehouse` em `~/.databrickscfg`, fora do repositório.
+Para conferir:
 
 ```bash
-databricks bundle validate                                  # confere a configuração
-databricks bundle deploy                                    # envia os notebooks e cria o Job (target dev)
-databricks bundle run pipeline_inflacao                     # pipeline completo
-databricks bundle run pipeline_inflacao --params extrair=nao          # plano B: só o que já está na landing
-databricks bundle run pipeline_inflacao --params ano_inicio=2020      # extrai só a partir de 2020
-databricks bundle deploy -t prod                            # produção: agendamento diário às 10:00 (Brasília)
-databricks bundle destroy                                   # remove o que o bundle criou
+databricks auth profiles      # o perfil lakehouse aparece com Valid = YES
 ```
 
-No target `dev`, o Job ganha o prefixo `[dev <usuário>]` e o agendamento fica pausado.
+### 4 · Diga ao CLI qual perfil usar
 
-Para ver a revisão de versão funcionando, abra `02_silver` com `simular_revisao = sim`. O último valor chega
-revisado e o MERGE atualiza 1 linha. A origem verdadeira, mais velha, não desfaz a revisão. No fim, o `RESTORE` volta
-a tabela.
+Escolha uma das opções:
+
+```bash
+export DATABRICKS_CONFIG_PROFILE=lakehouse        # bash / zsh (vale até fechar o terminal)
+```
+
+```powershell
+$env:DATABRICKS_CONFIG_PROFILE="lakehouse"        # PowerShell (vale até fechar o terminal)
+```
+
+Ou passe `-p lakehouse` no fim de cada comando `databricks`.
+
+### 5 · Clone o repositório
+
+```bash
+git clone https://github.com/brunogalli85/lakehouse-inflacao-ipca.git
+cd lakehouse-inflacao-ipca
+```
+
+### 6 · Valide o bundle
+
+```bash
+databricks bundle validate
+```
+
+Esperado: o nome `lakehouse_inflacao`, o target `dev`, o seu usuário e **`Validation OK!`**.
+
+### 7 · Faça o deploy
+
+```bash
+databricks bundle deploy
+```
+
+Envia os notebooks para `/Workspace/Users/<você>/.bundle/lakehouse_inflacao/dev` e cria o Job
+**`[dev <você>] pipeline_inflacao`**. No target `dev`, o agendamento fica pausado.
+
+### 8 · Rode o pipeline
+
+```bash
+databricks bundle run pipeline_inflacao
+```
+
+O terminal mostra o link do run. O primeiro run completo leva alguns minutos e passa pelas tasks nesta ordem:
+
+```
+setup ─┬─► bronze_ipca  ─► silver_ipca ─┐
+       └─► bronze_selic ────────────────┴─► silver_selic ─► gold
+```
+
+O `setup` cria o catálogo `inflacao`, os schemas `bronze`, `silver` e `gold` e os volumes. Não precisa criar nada à
+mão.
+
+Variações:
+
+```bash
+databricks bundle run pipeline_inflacao --params ano_inicio=2020   # extrai só a partir de 2020
+databricks bundle run pipeline_inflacao --params extrair=nao       # não chama a API: usa só o que já está na landing
+```
+
+### 9 · Confira o resultado
+
+No **SQL Editor** do workspace:
+
+```sql
+SELECT * FROM inflacao.gold.juro_real_12m ORDER BY mes DESC LIMIT 12;   -- juro real dos últimos 12 meses
+SELECT * FROM inflacao.gold.ipca_anual    ORDER BY ano DESC;            -- inflação de cada ano
+SELECT * FROM inflacao.gold.selic_mensal  ORDER BY mes DESC LIMIT 12;   -- Selic composta em cada mês
+```
+
+Os números devem bater com a seção [Conferências de cada camada](#conferências-de-cada-camada). Os meses mais recentes
+podem ser diferentes, porque a API ganha dado novo todo mês.
+
+Para ver a idempotência, rode o passo 8 de novo. A Bronze não muda e o MERGE da Silver insere e atualiza 0 linhas.
+
+### 10 · (Opcional) Veja uma revisão de dado acontecendo
+
+1. No workspace, abra o notebook `02_silver` dentro da pasta do bundle (passo 7).
+2. Conecte ao compute **Serverless**.
+3. Nos widgets do topo, escolha `serie = 433` e `simular_revisao = sim`.
+4. Clique em **Run all**.
+
+O último valor chega revisado e o MERGE atualiza 1 linha. A origem verdadeira, mais velha, não desfaz a revisão. No
+fim, o `RESTORE` volta a tabela ao estado anterior.
+
+### 11 · (Opcional) Produção com agendamento
+
+```bash
+databricks bundle deploy -t prod
+```
+
+Cria o Job sem o prefixo `[dev]`, com agendamento diário às 10:00 (Brasília).
+
+### 12 · Limpe tudo quando terminar
+
+```bash
+databricks bundle destroy               # remove o Job e os arquivos do bundle (use -t prod se fez o passo 11)
+```
+
+O `destroy` não apaga dados. Para apagar as tabelas e os volumes, rode no SQL Editor:
+
+```sql
+DROP CATALOG inflacao CASCADE;
+```
 
 ### Plano B: a API não responde de dentro do Databricks
 
+Às vezes a API do Banco Central recusa chamadas vindas da nuvem. Nesse caso, baixe pelo seu computador e envie para
+o volume. Só precisa de Python 3, sem bibliotecas extras.
+
 ```bash
-python scripts/baixar_landing_local.py                      # grava em landing_local/ (fora do git)
-databricks fs cp -r landing_local/sgs dbfs:/Volumes/inflacao/bronze/landing/sgs --profile lakehouse
+python scripts/baixar_landing_local.py                                    # grava em landing_local/ (fora do git)
+databricks fs cp -r landing_local/sgs dbfs:/Volumes/inflacao/bronze/landing/sgs
 databricks bundle run pipeline_inflacao --params extrair=nao
 ```
+
+Se o volume ainda não existir, rode antes o passo 8 uma vez; a task `setup` o cria mesmo que a extração falhe.
 
 ## Chave de API
 
