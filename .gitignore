@@ -1,0 +1,13 @@
+# Databricks Asset Bundles
+.databricks/
+
+# Python
+__pycache__/
+*.pyc
+
+# Segredos: nada de chave de API no repositório
+.env
+*.secret
+
+# Plano B: os JSON baixados localmente vão para o volume, não para o git
+landing_local/
